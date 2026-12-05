@@ -133,7 +133,8 @@
     titleEl.textContent = title;
     document.title = title === DEFAULT_TITLE ? DEFAULT_TITLE : title + " — Secret Santa";
   }
-  function sameName(a, b) { return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase(); }
+  function normName(s) { return s.normalize("NFC").trim().replace(/\s+/g, " "); }
+  function sameName(a, b) { return normName(a).toLocaleLowerCase() === normName(b).toLocaleLowerCase(); }
 
   // ---------- screens ----------
   function renderSetup(state) {
@@ -174,7 +175,7 @@
     }
 
     function addName() {
-      var v = nameInput.value.trim();
+      var v = normName(nameInput.value);
       err.textContent = "";
       if (!v) return;
       if (names.some(function (n) { return sameName(n, v); })) {
