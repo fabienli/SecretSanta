@@ -117,12 +117,16 @@
   function copy(text) {
     function fallback() {
       var ta = h("textarea"); ta.value = text; document.body.appendChild(ta);
-      ta.select(); try { document.execCommand("copy"); } catch (e) {} ta.remove();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      ta.remove();
+      if (ok) toast("Lien copié 📋");
+      else window.prompt("Copie ce lien :", text);
     }
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).catch(fallback);
+      navigator.clipboard.writeText(text).then(function () { toast("Lien copié 📋"); }, fallback);
     } else fallback();
-    toast("Lien copié 📋");
   }
   function setTitle(t) {
     var title = (t || "").trim() || DEFAULT_TITLE;
