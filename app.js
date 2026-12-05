@@ -292,9 +292,9 @@
     ]));
     app.appendChild(h("div", { class: "card" }, [
       h("h2", { text: "🔁 Recommencer" }),
-      h("p", { class: "muted", text: "Revenir à la liste des participants pour la modifier. Le tirage actuel et les liens déjà envoyés ne seront plus valables." }),
+      h("p", { class: "muted", text: "Revenir à la liste des participants pour la modifier. Attention : les liens déjà envoyés afficheront toujours l'ancien tirage (rien n'est stocké sur un serveur), il faudra envoyer les nouveaux liens à tout le monde." }),
       h("button", { class: "ghost", onclick: function () {
-        if (confirm("Abandonner ce tirage et revenir à la liste des participants ?")) {
+        if (confirm("Abandonner ce tirage ? Les liens déjà envoyés continueront d'afficher l'ancien tirage : il faudra renvoyer les nouveaux liens à tout le monde.")) {
           location.hash = "a=" + encodeObj({ t: state.t, n: state.n });
         }
       }, text: "Modifier les participants" })
