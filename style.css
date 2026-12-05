@@ -71,7 +71,12 @@ ul.names li::before { content: "🎁"; margin-right: 8px; }
 ul.names li span { flex: 1; }
 .muted { color: #7a6a5c; font-size: .92rem; }
 .error { color: var(--red); font-weight: bold; min-height: 1.2em; margin: 6px 0; }
-.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input[type=date] { width: 100%; padding: 9px 12px; font: inherit; border-radius: 10px; border: 2px solid #d9c9b6; background: #fff; }
+.meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin: -6px 0 18px; color: #f6e7c1; font-weight: bold; }
+.meta[hidden] { display: none; }
+.meta span { background: rgba(179,0,27,.55); padding: 4px 12px; border-radius: 14px; }
 .choice {
   border: 2px solid #e2d3c0; border-radius: 14px; padding: 14px; background: #fff; text-align: center;
 }
@@ -102,6 +107,6 @@ ul.pairs li { justify-content: flex-start; }
 }
 @media (max-width: 560px) {
   h1 { font-size: 2rem; }
-  .choices { grid-template-columns: 1fr; }
+  .choices, .grid2 { grid-template-columns: 1fr; }
   td.link { display: none; }
 }

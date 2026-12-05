@@ -4,6 +4,9 @@
   var app = document.getElementById("app");
   var titleEl = document.getElementById("title");
   var DEFAULT_TITLE = "Secret Santa";
+  var DEFAULT_PRICE = "5 €";
+  var metaEl = document.getElementById("meta");
+  var MODES = { d: "duos", c: "chaîne complète", r: "totalement aléatoire" };
 
   // ---------- encoding helpers (everything lives in the URL hash) ----------
   var enc = new TextEncoder();
@@ -39,7 +42,7 @@
   function adminUrl(state) { return baseUrl() + "#a=" + encodeObj(state); }
   function personalUrl(state, i) {
     var giver = state.n[i];
-    var payload = { t: state.t || "", m: state.m, g: giver, x: hideName(state.n[state.r[i]], giver) };
+    var payload = { t: state.t || "", p: state.p || "", d: state.d || "", m: state.m, g: giver, x: hideName(state.n[state.r[i]], giver) };
     return baseUrl() + "#p=" + encodeObj(payload);
   }
 
@@ -93,6 +96,14 @@
     }
     return r;
   }
+  // Any permutation without anyone drawing themselves (mutual pairs and several loops allowed).
+  function drawRandom(n) {
+    var p;
+    do {
+      p = shuffledIndices(n);
+    } while (p.some(function (v, i) { return v === i; }));
+    return p;
+  }
 
   // ---------- small DOM helpers ----------
   function h(tag, attrs, children) {
@@ -134,28 +145,55 @@
     document.title = title === DEFAULT_TITLE ? DEFAULT_TITLE : title + " — Secret Santa";
   }
   function normName(s) { return s.normalize("NFC").trim().replace(/\s+/g, " "); }
+  function formatDate(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return "";
+    var dt = new Date(d + "T12:00:00");
+    if (isNaN(dt)) return "";
+    var s = dt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function setMeta(price, date) {
+    metaEl.innerHTML = "";
+    var parts = [];
+    if ((price || "").trim()) parts.push("💶 Budget : " + price.trim());
+    var fd = formatDate(date);
+    if (fd) parts.push("📅 Échange : " + fd);
+    parts.forEach(function (t) { metaEl.appendChild(h("span", { text: t })); });
+    metaEl.hidden = !parts.length;
+  }
   function sameName(a, b) { return normName(a).toLocaleLowerCase() === normName(b).toLocaleLowerCase(); }
 
   // ---------- screens ----------
   function renderSetup(state) {
+    if (state.p == null) state.p = DEFAULT_PRICE;
     setTitle(state.t);
+    setMeta(state.p, state.d);
     var names = state.n.slice();
     var err = h("div", { class: "error" });
 
     function save() {
-      history.replaceState(null, "", "#a=" + encodeObj({ t: state.t, n: names }));
+      history.replaceState(null, "", "#a=" + encodeObj({ t: state.t, p: state.p, d: state.d || "", n: names }));
       setTitle(state.t);
+      setMeta(state.p, state.d);
     }
 
     var titleInput = h("input", { type: "text", placeholder: "ex : Noël en famille 2026", maxlength: "60" });
     titleInput.value = state.t || "";
     titleInput.addEventListener("input", function () { state.t = titleInput.value; save(); });
 
+    var priceInput = h("input", { type: "text", placeholder: DEFAULT_PRICE, maxlength: "20" });
+    priceInput.value = state.p;
+    priceInput.addEventListener("input", function () { state.p = priceInput.value; save(); });
+    var dateInput = h("input", { type: "date" });
+    dateInput.value = state.d || "";
+    dateInput.addEventListener("input", function () { state.d = dateInput.value; save(); });
+
     var nameInput = h("input", { type: "text", placeholder: "Prénom du participant", maxlength: "40" });
     var list = h("ul", { class: "names" });
     var countEl = h("p", { class: "muted" });
     var duoBtn = h("button", { onclick: function () { doDraw("d"); }, text: "🎁 Tirer les duos" });
     var chainBtn = h("button", { class: "red", onclick: function () { doDraw("c"); }, text: "⛓️ Tirer la chaîne" });
+    var randomBtn = h("button", { onclick: function () { doDraw("r"); }, text: "🎲 Tirage aléatoire" });
 
     function refresh() {
       list.innerHTML = "";
@@ -171,7 +209,7 @@
         ? names.length + " participant" + (names.length > 1 ? "s" : "")
         : "Aucun participant pour l'instant.";
       var ok = names.length >= 3;
-      duoBtn.disabled = !ok; chainBtn.disabled = !ok;
+      duoBtn.disabled = !ok; chainBtn.disabled = !ok; randomBtn.disabled = !ok;
     }
 
     function addName() {
@@ -188,8 +226,8 @@
 
     function doDraw(mode) {
       if (names.length < 3) return;
-      var r = mode === "c" ? drawChain(names.length) : drawDuos(names.length);
-      var final = { t: (state.t || "").trim(), n: names, m: mode, r: r };
+      var draw = { d: drawDuos, c: drawChain, r: drawRandom }[mode];
+      var final = { t: (state.t || "").trim(), p: (state.p || "").trim(), d: state.d || "", n: names, m: mode, r: draw(names.length) };
       location.hash = "a=" + encodeObj(final);
     }
 
@@ -198,6 +236,10 @@
       h("h2", { text: "🎅 Préparer le tirage" }),
       h("label", { text: "Nom du Secret Santa (facultatif)" }),
       titleInput,
+      h("div", { class: "grid2" }, [
+        h("div", null, [h("label", { text: "Prix du cadeau" }), priceInput]),
+        h("div", null, [h("label", { text: "Date de l'échange" }), dateInput])
+      ]),
       h("label", { text: "Participants" }),
       h("div", { class: "row" }, [nameInput, h("button", { onclick: addName, text: "Ajouter" })]),
       err,
@@ -218,6 +260,11 @@
           h("h3", { text: "Chaîne" }),
           h("p", { text: "Une grande boucle : A → B → C → … → A. Chacun offre à une personne et reçoit d'une autre." }),
           chainBtn
+        ]),
+        h("div", { class: "choice" }, [
+          h("h3", { text: "Aléatoire" }),
+          h("p", { text: "Tirage totalement au hasard : chacun offre à une personne (jamais à soi-même). Il peut y avoir des duos, des petites boucles…" }),
+          randomBtn
         ])
       ])
     ]));
@@ -227,6 +274,7 @@
 
   function renderResults(state) {
     setTitle(state.t);
+    setMeta(state.p, state.d);
     var rows = state.n.map(function (name, i) {
       var url = personalUrl(state, i);
       var input = h("input", { type: "text", readonly: "readonly" });
@@ -252,7 +300,7 @@
       var seen = {}, items = [];
       state.n.forEach(function (name, i) {
         var j = state.r[i];
-        if (state.m === "d" && state.r[j] === i && j !== i) {
+        if (state.r[j] === i && j !== i) {
           if (seen[i]) return;
           seen[i] = seen[j] = true;
           items.push(name + " ⇄ " + state.n[j]);
@@ -271,7 +319,7 @@
     app.innerHTML = "";
     app.appendChild(h("div", { class: "card" }, [
       h("h2", { text: "✨ Tirage effectué !" }),
-      h("p", { text: "Mode : " + (state.m === "c" ? "chaîne complète" : "duos") + " — " + state.n.length + " participants." }),
+      h("p", { text: "Mode : " + (MODES[state.m] || MODES.d) + " — " + state.n.length + " participants." }),
       h("div", { class: "notice" }, [
         h("strong", { text: "Garde précieusement l'adresse de cette page" }),
         " (favori, ou bouton ci-dessous) : c'est la version définitive qui contient le tirage.",
@@ -295,7 +343,7 @@
       h("p", { class: "muted", text: "Revenir à la liste des participants pour la modifier. Attention : les liens déjà envoyés afficheront toujours l'ancien tirage (rien n'est stocké sur un serveur), il faudra envoyer les nouveaux liens à tout le monde." }),
       h("button", { class: "ghost", onclick: function () {
         if (confirm("Abandonner ce tirage ? Les liens déjà envoyés continueront d'afficher l'ancien tirage : il faudra renvoyer les nouveaux liens à tout le monde.")) {
-          location.hash = "a=" + encodeObj({ t: state.t, n: state.n });
+          location.hash = "a=" + encodeObj({ t: state.t, p: state.p || "", d: state.d || "", n: state.n });
         }
       }, text: "Modifier les participants" })
     ]));
@@ -303,6 +351,7 @@
 
   function renderPersonal(data) {
     setTitle(data.t);
+    setMeta(data.p, data.d);
     var giver = data.g;
     app.innerHTML = "";
     var card = h("div", { class: "card center" });
@@ -337,6 +386,7 @@
 
   function renderError() {
     setTitle("");
+    setMeta("", "");
     app.innerHTML = "";
     app.appendChild(h("div", { class: "card center" }, [
       h("h2", { text: "❄️ Lien invalide" }),
